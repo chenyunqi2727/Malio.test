@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>極簡橫向捲軸遊戲</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #5c94fc; } /* 經典馬力歐藍天色 */
+        canvas { display: block; }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// 遊戲常數
+const gravity = 0.8;
+const scrollThreshold = canvas.width / 3; // 觸發捲軸的畫面位置
+
+// 角色類別
+class Player {
+    constructor() {
+        this.pos = { x: 100, y: 100 };
+        this.vel = { x: 0, y: 0 };
+        this.width = 40;
+        this.height = 40;
+        this.speed = 7;
+        this.jumpPower = -18;
+    }
+
+    draw() {
+        ctx.fillStyle = '#ff4444'; // 紅色方塊代表馬力歐
+        ctx.fillRect(this.pos.x, this.pos.y, this.width, this.height);
+    }
+
+    update() {
+        this.draw();
+        this.pos.x += this.vel.x;
+        this.pos.y += this.vel.y;
+
+        // 重力邏輯
+        if (this.pos.y + this.height + this.vel.y <= canvas.height) {
+            this.vel.y += gravity;
+        } else {
+            this.vel.y = 0; // 落地
+        }
+    }
+}
+
+// 平台類別
+class Platform {
+    constructor({ x, y, width, height }) {
+        this.pos = { x, y };
+        this.width = width;
+        this.height = height;
+    }
+
+    draw() {
+        ctx.fillStyle = '#8B4513'; // 咖啡色平台
+        ctx.fillRect(this.pos.x, this.pos.y, this.width, this.height);
+    }
+}
+
+const player = new Player();
+const platforms = [
+    new Platform({ x: -100, y: canvas.height - 40, width: 2000, height: 40 }), // 地面
+    new Platform({ x: 300, y: 450, width: 200, height: 40 }),
+    new Platform({ x: 600, y: 300, width: 200, height: 40 }),
+    new Platform({ x: 1000, y: 400, width: 300, height: 40 }),
+    new Platform({ x: 1500, y: 250, width: 200, height: 40 })
+];
+
+const keys = { right: false, left: false };
+let scrollOffset = 0; // 用來記錄地圖移動了多少
+
+function animate() {
+    requestAnimationFrame(animate);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // 繪製背景文字 (幫助觀察捲軸)
+    ctx.fillStyle = "white";
+    ctx.fillText("使用方向鍵左右移動 & 空白鍵跳躍", 50, 50);
+
+    // 更新與繪製平台
+    platforms.forEach(platform => {
+        platform.draw();
+        // 碰撞偵測 (簡單版)
+        if (player.pos.y + player.height <= platform.pos.y && 
+            player.pos.y + player.height + player.vel.y >= platform.pos.y &&
+            player.pos.x + player.width >= platform.pos.x &&
+            player.pos.x <= platform.pos.x + platform.width) {
+            player.vel.y = 0;
+        }
+    });
+
+    player.update();
+
+    // 捲軸邏輯 (Camera Scroll)
+    if (keys.right && player.pos.x < scrollThreshold) {
+        player.vel.x = player.speed;
+    } else if (keys.left && player.pos.x > 100) {
+        player.vel.x = -player.speed;
+    } else {
+        player.vel.x = 0;
+        // 當角色過快時，背景往後移
+        if (keys.right) {
+            scrollOffset += player.speed;
+            platforms.forEach(platform => platform.pos.x -= player.speed);
+        } else if (keys.left && scrollOffset > 0) {
+            scrollOffset -= player.speed;
+            platforms.forEach(platform => platform.pos.x += player.speed);
+        }
+    }
+}
+
+animate();
+
+// 監聽按鍵
+window.addEventListener('keydown', ({ keyCode }) => {
+    switch (keyCode) {
+        case 37: keys.left = true; break;  // 左
+        case 39: keys.right = true; break; // 右
+        case 32: player.vel.y = player.jumpPower; break; // 空白鍵跳
+    }
+});
+
+window.addEventListener('keyup', ({ keyCode }) => {
+    switch (keyCode) {
+        case 37: keys.left = false; break;
+        case 39: keys.right = false; break;
+    }
+});
+</script>
+</body>
+</html>
